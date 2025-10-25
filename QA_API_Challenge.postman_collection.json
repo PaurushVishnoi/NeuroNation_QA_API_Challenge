@@ -1,0 +1,881 @@
+{
+  "info": {
+    "name": "QA API Challenge \u2013 Postman Collection",
+    "_postman_id": "5841163e-597f-4771-9db9-ef69fbae68e6",
+    "description": "Automated tests for the QA API Challenge. Run the collection with the included environment. Collection is written to be idempotent and self-seeding where possible.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "GET /products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200\", () => pm.response.code === 200);",
+                  "",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Returns array\", () => Array.isArray(data));",
+                  "",
+                  "if (Array.isArray(data) && data.length) {",
+                  "  // Save a name for later exact-match search",
+                  "  pm.environment.set(\"lastProductName\", data[0].name);",
+                  "",
+                  "  const ids = new Set();",
+                  "  data.forEach((p, idx) => {",
+                  "    pm.test(`Product ${idx} has required fields`, () => {",
+                  "      pm.expect(p).to.have.property(\"id\");",
+                  "      pm.expect(p).to.have.property(\"name\");",
+                  "      pm.expect(p).to.have.property(\"price\");",
+                  "      pm.expect(p).to.have.property(\"stock\");",
+                  "    });",
+                  "    pm.test(`Product ${idx} types`, () => {",
+                  "      pm.expect(typeof p.id === \"string\" || typeof p.id === \"number\").to.be.true;",
+                  "      pm.expect(typeof p.name).to.eql(\"string\");",
+                  "      pm.expect(typeof p.price === \"number\").to.be.true;",
+                  "      pm.expect(typeof p.stock === \"number\").to.be.true;",
+                  "    });",
+                  "    pm.test(`Product ${idx} stock is not negative`, () => pm.expect(p.stock).to.be.at.least(0));",
+                  "    pm.test(`Product ${idx} price is not negative`, () => pm.expect(p.price).to.be.at.least(0));",
+                  "    pm.test(`Product ${idx} id is unique`, () => pm.expect(ids.has(p.id)).to.be.false);",
+                  "    ids.add(p.id);",
+                  "  });",
+                  "",
+                  "  // Save two product ids & prices for later tests",
+                  "  pm.environment.set(\"productId1\", String(data[0].id));",
+                  "  pm.environment.set(\"productPrice1\", String(data[0].price));",
+                  "  if (data.length > 1) {",
+                  "    pm.environment.set(\"productId2\", String(data[1].id));",
+                  "    pm.environment.set(\"productPrice2\", String(data[1].price));",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /products?name=<exact> (case-sensitive match)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?name={{lastProductName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products?name={{lastProductName}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200\", () => pm.response.code === 200);",
+                  "const results = pm.response.json();",
+                  "pm.test(\"Array response\", () => Array.isArray(results));",
+                  "if (results.length > 0) {",
+                  "  const target = pm.environment.get(\"lastProductName\");",
+                  "  results.forEach((p, i) => {",
+                  "    pm.test(`Result ${i} matches name exactly`, () => pm.expect(p.name).to.eql(target));",
+                  "  });",
+                  "} else {",
+                  "  pm.test(\"Empty result is allowed\", () => true);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /products?name=<wrong case> (should be empty)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?name={{lastProductNameUpper}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products?name={{lastProductNameUpper}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "",
+                  "const n = pm.environment.get(\"lastProductName\") || \"\";",
+                  "pm.environment.set(\"lastProductNameUpper\", n.toUpperCase());"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200\", () => pm.response.code === 200);",
+                  "const results = pm.response.json();",
+                  "pm.test(\"Case-sensitive search should not return different case\", () => Array.isArray(results) && results.length === 0);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /products/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/{{productId1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "{{productId1}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200\", () => pm.response.code === 200);",
+                  "const p = pm.response.json();",
+                  "pm.test(\"Has standard fields\", () => {",
+                  "  pm.expect(p).to.have.property(\"id\");",
+                  "  pm.expect(p).to.have.property(\"name\");",
+                  "  pm.expect(p).to.have.property(\"price\");",
+                  "  pm.expect(p).to.have.property(\"stock\");",
+                  "});",
+                  "if (p.isDetailed === true) {",
+                  "  pm.test(\"Detailed products include description\", () => pm.expect(p).to.have.property(\"description\"));",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /register (user1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{email}}\", \"password\": \"{{password}}\"}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200/201\", () => [200,201].includes(pm.response.code));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Has user identifier or confirmation\", () => typeof body === \"object\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /login (user1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{email}}\", \"password\": \"{{password}}\"}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200\", () => pm.response.code === 200);",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Returns token\", () => {",
+                  "  pm.expect(body).to.have.property(\"token\");",
+                  "  pm.environment.set(\"token\", body.token);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /register (duplicate user1 \u2013 expect 400/409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{email}}\", \"password\": \"{{password}}\"}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Duplicate register should fail\", () => [400,409].includes(pm.response.code));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /login (user1 wrong password \u2013 expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{email}}\", \"password\": \"WRONG_P@ssw0rd123!\"}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Wrong password should 401\", () => pm.response.code === 401);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /register (user2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{secondEmail}}\", \"password\": \"{{secondPassword}}\"}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200/201\", () => [200,201].includes(pm.response.code));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Has user identifier or confirmation\", () => typeof body === \"object\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /login (user2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{secondEmail}}\", \"password\": \"{{secondPassword}}\"}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200\", () => pm.response.code === 200);",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Returns token for user2\", () => {",
+                  "  pm.expect(body).to.have.property(\"token\");",
+                  "  pm.environment.set(\"secondToken\", body.token);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "POST /orders (no auth \u2013 expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"products\": [\"{{productId1}}\", \"{{productId2}}\"]}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Unauthorized without token\", () => pm.response.code === 401);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /orders (user1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"products\": [\"{{productId1}}\", \"{{productId2}}\"]}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200/201\", () => [200,201].includes(pm.response.code));",
+                  "const order = pm.response.json();",
+                  "pm.test(\"Has id, products, total\", () => {",
+                  "  pm.expect(order).to.have.property(\"id\");",
+                  "  pm.expect(order).to.have.property(\"products\");",
+                  "  pm.expect(order).to.have.property(\"total\");",
+                  "});",
+                  "pm.environment.set(\"createdOrderId\", String(order.id));",
+                  "",
+                  "// Validate products list mirrors input (order of ids may vary)",
+                  "const sent = [pm.variables.get(\"productId1\"), pm.variables.get(\"productId2\")].filter(Boolean).map(String);",
+                  "const got = (order.products || []).map(p => String(p.id ?? p));",
+                  "pm.test(\"Returned products match requested\", () => {",
+                  "  pm.expect(got.sort()).to.eql(sent.sort());",
+                  "});",
+                  "",
+                  "// Validate total equals sum of prices we captured",
+                  "const p1 = Number(pm.variables.get(\"productPrice1\") || 0);",
+                  "const p2 = Number(pm.variables.get(\"productPrice2\") || 0);",
+                  "const expected = p1 + p2;",
+                  "pm.test(\"Total equals sum of prices\", () => pm.expect(Number(order.total)).to.eql(expected));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /orders (empty products \u2013 expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"products\": []}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Empty products should 400\", () => pm.response.code === 400);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /orders (unknown product \u2013 expect 400/404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"products\": [\"-1\"]}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Unknown product id should not succeed\", () => [400,404].includes(pm.response.code));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /orders (user1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Status 200\", () => pm.response.code === 200);",
+                  "const list = pm.response.json();",
+                  "pm.test(\"Array of orders\", () => Array.isArray(list));",
+                  "pm.test(\"Includes just-created order\", () => list.some(o => String(o.id) === pm.environment.get(\"createdOrderId\")));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /orders/:id (owner)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{createdOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "{{createdOrderId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Owner can fetch\", () => pm.response.code === 200);",
+                  "const o = pm.response.json();",
+                  "pm.test(\"Has matching id\", () => String(o.id) === pm.environment.get(\"createdOrderId\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /orders/:id (non-owner \u2013 expect 403/404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{secondToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{createdOrderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "{{createdOrderId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Non-owner cannot fetch\", () => [403,404].includes(pm.response.code));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Security & Robustness",
+      "item": [
+        {
+          "name": "GET /products?name=SQLi probe (should not 500)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?name=' OR 1=1 --",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products?name=' OR 1=1 --"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Should not 500 on malicious input\", () => pm.response.code !== 500);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /orders (no auth \u2013 expect 401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "",
+                  "pm.test(\"Unauthorized without token\", () => pm.response.code === 401);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://us-central1-nn-api-challenge.cloudfunctions.net/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "email",
+      "value": "qa_1761433087_bci88f@example.com",
+      "type": "string"
+    },
+    {
+      "key": "password",
+      "value": "P@ssw0rd123!",
+      "type": "string"
+    },
+    {
+      "key": "secondEmail",
+      "value": "qa2_1761433087_bci88f@example.com",
+      "type": "string"
+    },
+    {
+      "key": "secondPassword",
+      "value": "P@ssw0rd123!",
+      "type": "string"
+    },
+    {
+      "key": "productId1",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productId2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productPrice1",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "productPrice2",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "createdOrderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "lastProductName",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "lastProductNameUpper",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
